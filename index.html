@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mapa de Sombras — Diagnóstico</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root{
+    --ink:#1b1a2e; --ink-2:#252341; --ink-3:#312e54;
+    --gold:#c9a15d; --gold-soft:#e6d1a3;
+    --parchment:#f6f1e6; --parchment-dim:#e9e0cc; --muted:#9995b8;
+    --ansioso:#b5563f; --evitativo:#4c6b8a; --desorganizado:#7a4c8a; --seguro:#4c8a6b;
+    --display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:var(--body);background:radial-gradient(ellipse at top, #2a2748 0%, var(--ink) 55%, #131223 100%);color:var(--parchment);min-height:100vh;padding:32px 16px 80px;}
+  .wrap{max-width:780px;margin:0 auto;}
+  .brand{text-align:center;margin-bottom:28px;}
+  .brand .compass{width:44px;height:44px;margin:0 auto 10px;border:1.5px solid var(--gold);border-radius:50%;position:relative;}
+  .brand .compass::before{content:"";position:absolute;top:50%;left:50%;width:1px;height:16px;background:var(--gold);transform:translate(-50%,-100%);}
+  .brand .compass::after{content:"";position:absolute;top:50%;left:50%;width:5px;height:5px;border-radius:50%;background:var(--gold);transform:translate(-50%,-50%);}
+  h1.title{font-family:var(--display);font-weight:400;font-size:2.1rem;letter-spacing:0.01em;margin:0 0 6px;color:var(--parchment);}
+  .subtitle{color:var(--muted);font-size:0.95rem;letter-spacing:0.02em;}
+  .card{background:var(--ink-2);border:1px solid rgba(201,161,93,0.18);border-radius:4px;padding:28px 26px;margin-bottom:20px;animation:fadeIn .45s ease both;}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+  @media (prefers-reduced-motion: reduce){ .card{animation:none;} }
+  .progress{display:flex;justify-content:space-between;align-items:center;margin:0 0 30px;font-size:0.68rem;letter-spacing:0.05em;text-transform:uppercase;color:var(--muted);}
+  .progress .step{flex:1;text-align:center;position:relative;padding-bottom:10px;}
+  .progress .step::after{content:"";position:absolute;bottom:0;left:0;right:0;height:2px;background:rgba(201,161,93,0.2);}
+  .progress .step.active{color:var(--gold-soft);}
+  .progress .step.active::after{background:var(--gold);}
+  .progress .step.done{color:var(--gold);}
+  p.lead{font-size:1.02rem;line-height:1.65;color:var(--parchment-dim);}
+  .field{margin-bottom:18px;}
+  label.small{display:block;font-size:0.75rem;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;}
+  label.small .req{color:var(--gold);}
+  input[type=text], input[type=email], input[type=tel], input[type=date], textarea{width:100%;padding:12px 14px;border-radius:3px;border:1px solid rgba(201,161,93,0.3);background:var(--ink);color:var(--parchment);font-family:var(--body);font-size:0.98rem;}
+  textarea{resize:vertical;min-height:64px;line-height:1.5;font-family:var(--body);}
+  input:focus, textarea:focus{outline:2px solid var(--gold);outline-offset:1px;}
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  @media(max-width:520px){.two-col{grid-template-columns:1fr;}}
+  button.primary{background:var(--gold);color:var(--ink);border:none;padding:13px 26px;font-size:0.95rem;font-weight:600;letter-spacing:0.02em;border-radius:3px;cursor:pointer;font-family:var(--body);}
+  button.primary:hover{background:var(--gold-soft);}
+  button.primary:focus-visible{outline:2px solid var(--parchment);outline-offset:2px;}
+  button.ghost{background:transparent;color:var(--muted);border:1px solid rgba(153,149,184,0.4);padding:12px 22px;border-radius:3px;cursor:pointer;font-family:var(--body);font-size:0.9rem;}
+  button.ghost:hover{color:var(--parchment);border-color:var(--parchment);}
+  .actions-row{display:flex;gap:12px;justify-content:flex-end;margin-top:24px;flex-wrap:wrap;}
+  .q-block{margin-bottom:26px;padding-bottom:22px;border-bottom:1px solid rgba(201,161,93,0.12);}
+  .q-block:last-child{border-bottom:none;}
+  .q-text{font-size:0.98rem;line-height:1.5;color:var(--parchment);margin-bottom:12px;}
+  .scale{display:flex;gap:8px;flex-wrap:wrap;}
+  .scale label{flex:1;min-width:64px;text-align:center;border:1px solid rgba(201,161,93,0.3);border-radius:3px;padding:9px 4px;cursor:pointer;font-size:0.78rem;color:var(--muted);transition:all .15s;}
+  .scale input{position:absolute;opacity:0;pointer-events:none;}
+  .scale label:hover{border-color:var(--gold);color:var(--parchment);}
+  .scale input:checked + label{background:var(--gold);border-color:var(--gold);color:var(--ink);font-weight:600;}
+  .scale-caption{display:flex;justify-content:space-between;font-size:0.68rem;color:var(--muted);margin-top:6px;letter-spacing:0.03em;}
+  .section-eyebrow{font-size:0.72rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--gold);margin-bottom:6px;}
+  .section-title{font-family:var(--display);font-size:1.5rem;font-weight:400;margin:0 0 20px;color:var(--parchment);}
+  .warn{background:rgba(181,86,63,0.15);border:1px solid rgba(181,86,63,0.4);color:#e3b3a3;padding:10px 14px;border-radius:3px;font-size:0.85rem;margin-bottom:16px;display:none;}
+  #resultsScreen{display:none;}
+  .result-header{text-align:center;margin-bottom:8px;}
+  .result-header .eyebrow{color:var(--gold);font-size:0.75rem;letter-spacing:0.14em;text-transform:uppercase;}
+  .result-header h1{font-family:var(--display);font-size:2.4rem;margin:6px 0 2px;}
+  .result-header .name{color:var(--muted);font-size:0.95rem;margin-bottom:22px;}
+  .bar-row{margin-bottom:16px;}
+  .bar-label{display:flex;justify-content:space-between;font-size:0.85rem;margin-bottom:5px;color:var(--parchment-dim);}
+  .bar-track{height:8px;background:rgba(255,255,255,0.08);border-radius:4px;overflow:hidden;}
+  .bar-fill{height:100%;background:linear-gradient(90deg,var(--gold),var(--gold-soft));border-radius:4px;}
+  .attach-badge{display:inline-block;padding:5px 14px;border-radius:20px;font-size:0.78rem;letter-spacing:0.04em;font-weight:600;margin-bottom:10px;}
+  .arch-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px;}
+  @media(max-width:520px){.arch-grid{grid-template-columns:1fr;}}
+  .arch-chip{border:1px solid rgba(201,161,93,0.25);border-radius:3px;padding:12px 14px;}
+  .arch-chip .name{font-family:var(--display);font-size:1.08rem;color:var(--gold-soft);margin-bottom:4px;}
+  .arch-chip .desc{font-size:0.82rem;color:var(--muted);line-height:1.4;}
+  .block-item{display:flex;gap:12px;margin-bottom:14px;padding:14px 16px;background:rgba(255,255,255,0.03);border-left:2px solid var(--ansioso);border-radius:2px;}
+  .block-item .pct{font-family:var(--display);font-size:1.3rem;color:var(--gold);min-width:52px;}
+  .block-item .txt{flex:1;}
+  .block-item .txt strong{display:block;color:var(--parchment);margin-bottom:2px;font-size:0.92rem;}
+  .block-item .txt span{font-size:0.83rem;color:var(--muted);line-height:1.45;}
+  .starting-point{background:rgba(201,161,93,0.08);border:1px solid rgba(201,161,93,0.35);padding:18px 20px;border-radius:3px;margin-top:8px;}
+  .starting-point .eyebrow{color:var(--gold);font-size:0.72rem;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:6px;}
+  .medallion-row{display:flex;justify-content:center;flex-wrap:wrap;gap:16px;margin:6px 0 24px;}
+  .medallion{width:84px;text-align:center;}
+  .medallion .circle{width:66px;height:66px;border-radius:50%;border:1.5px solid var(--gold);display:flex;align-items:center;justify-content:center;font-family:var(--display);font-size:1.5rem;color:var(--gold-soft);margin:0 auto 8px;background:radial-gradient(circle at 35% 30%, rgba(201,161,93,0.14), transparent 70%);}
+  .medallion .lbl{font-size:0.62rem;letter-spacing:0.04em;text-transform:uppercase;color:var(--muted);line-height:1.3;}
+  .num-block{margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid rgba(201,161,93,0.1);}
+  .num-block:last-child{border-bottom:none;padding-bottom:0;margin-bottom:0;}
+  .num-block .num-head{display:flex;align-items:baseline;gap:8px;margin-bottom:5px;}
+  .num-block .num-head .n{font-family:var(--display);color:var(--gold);font-size:1.15rem;}
+  .num-block .num-head .k{font-size:0.92rem;color:var(--parchment);font-weight:600;}
+  .num-block p{margin:0;font-size:0.87rem;color:var(--muted);line-height:1.55;}
+  .camo-note{background:rgba(201,161,93,0.1);border:1px solid var(--gold);border-radius:3px;padding:12px 14px;margin:10px 0 18px;font-size:0.85rem;color:var(--parchment-dim);line-height:1.5;}
+  .phase-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;}
+  .phase-chip{flex:1;min-width:120px;border:1px solid rgba(201,161,93,0.2);border-radius:3px;padding:8px 10px;text-align:center;}
+  .phase-chip .pn{font-family:var(--display);color:var(--gold);font-size:1.05rem;}
+  .phase-chip .pl{font-size:0.62rem;text-transform:uppercase;letter-spacing:0.04em;color:var(--muted);}
+  .quote-block{margin-bottom:18px;}
+  .quote-block .q{font-size:0.78rem;letter-spacing:0.03em;color:var(--gold);margin-bottom:6px;}
+  .quote-block .a{font-size:0.93rem;color:var(--parchment-dim);line-height:1.6;border-left:2px solid rgba(201,161,93,0.35);padding-left:12px;font-style:italic;}
+  footer.disclaimer{font-size:0.75rem;color:var(--muted);text-align:center;margin-top:30px;line-height:1.6;max-width:580px;margin-left:auto;margin-right:auto;}
+  @media print{ body{background:white !important;color:#1b1a2e;padding:0;} .no-print{display:none !important;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="brand">
+    <div class="compass"></div>
+    <h1 class="title">Mapa de Sombras, Persona e Bloqueios</h1>
+    <div class="subtitle">Crenças · Apego · Corpo · Numerologia · Arquétipos</div>
+  </div>
+
+  <!-- ===================== QUIZ SCREEN ===================== -->
+  <div id="quizScreen">
+    <div class="progress" id="progressBar"></div>
+
+    <div class="card" id="screen-intro">
+      <p class="lead">Este diagnóstico leva cerca de 20 minutos e mapeia seis camadas: seu mapa numerológico completo (incluindo signo e dia de nascimento), como sua infância moldou seu padrão de apego, suas crenças de escassez/merecimento/pertencimento/permissão, sinais psicossomáticos, e os arquétipos que você expressa hoje e os que estão reprimidos. Ao final, você recebe um mapa completo em PDF.</p>
+      <div class="two-col" style="margin-top:22px;">
+        <div class="field">
+          <label class="small" for="userName">Nome completo <span class="req">*</span></label>
+          <input type="text" id="userName" placeholder="Seu nome completo de registro">
+        </div>
+        <div class="field">
+          <label class="small" for="userBirth">Data de nascimento <span class="req">*</span></label>
+          <input type="date" id="userBirth">
+        </div>
+      </div>
+      <div class="two-col">
+        <div class="field">
+          <label class="small" for="userEmail">E-mail <span class="req">*</span></label>
+          <input type="email" id="userEmail" placeholder="seu@email.com">
+        </div>
+        <div class="field">
+          <label class="small" for="userWhats">WhatsApp</label>
+          <input type="tel" id="userWhats" placeholder="(00) 00000-0000">
+        </div>
+      </div>
+      <p style="font-size:0.75rem;color:var(--muted);margin-top:-6px;">Usamos o nome completo e a data de nascimento para calcular seu mapa numerológico, signo e dia de nascimento. Seu contato é usado apenas para te enviar o resultado.</p>
+      <div class="warn" id="warn-intro">Preencha nome completo, data de nascimento e e-mail válido para começar.</div>
+      <div class="actions-row"><button class="primary" onclick="startQuiz()">Começar diagnóstico</button></div>
+    </div>
+
+    <div class="card" style="display:none" id="screen-1">
+      <div class="section-eyebrow">Parte 1 de 5</div>
+      <div class="section-title">Infância e Apego</div>
+      <p class="lead" style="margin-bottom:22px;">Pense em como você viveu a infância e como isso ecoa nos seus vínculos hoje.</p>
+      <div class="warn" id="warn-1">Responda todas as perguntas para continuar.</div>
+      <div id="quiz-attachment"></div>
+      <div class="actions-row"><button class="ghost" onclick="goToStep(0)">Voltar</button><button class="primary" onclick="validateAndGo(1,2)">Continuar</button></div>
+    </div>
+
+    <div class="card" style="display:none" id="screen-2">
+      <div class="section-eyebrow">Parte 2 de 5</div>
+      <div class="section-title">Crenças de Escassez, Merecimento, Pertencimento e Permissão</div>
+      <p class="lead" style="margin-bottom:22px;">Marque o quanto cada frase é verdadeira para você hoje.</p>
+      <div class="warn" id="warn-2">Responda todas as perguntas para continuar.</div>
+      <div id="quiz-beliefs"></div>
+      <div class="actions-row"><button class="ghost" onclick="goToStep(1)">Voltar</button><button class="primary" onclick="validateAndGo(2,3)">Continuar</button></div>
+    </div>
+
+    <div class="card" style="display:none" id="screen-3">
+      <div class="section-eyebrow">Parte 3 de 5</div>
+      <div class="section-title">Arquétipos</div>
+      <p class="lead" style="margin-bottom:22px;">Avalie o quanto cada afirmação combina com você.</p>
+      <div class="warn" id="warn-3">Responda todas as perguntas para continuar.</div>
+      <div id="quiz-archetypes"></div>
+      <div class="actions-row"><button class="ghost" onclick="goToStep(2)">Voltar</button><button class="primary" onclick="validateAndGo(3,4)">Continuar</button></div>
+    </div>
+
+    <div class="card" style="display:none" id="screen-4">
+      <div class="section-eyebrow">Parte 4 de 5</div>
+      <div class="section-title">Corpo — Sinais Psicossomáticos</div>
+      <p class="lead" style="margin-bottom:22px;">Com que frequência você sente cada um destes sinais no corpo? Isso não substitui avaliação médica — é mais um dado para sua mentora entender você por completo.</p>
+      <div class="warn" id="warn-4">Responda todas as perguntas para continuar.</div>
+      <div id="quiz-body"></div>
+      <div class="actions-row"><button class="ghost" onclick="goToStep(3)">Voltar</button><button class="primary" onclick="validateAndGo(4,5)">Continuar</button></div>
+    </div>
+
+    <div class="card" style="display:none" id="screen-5">
+      <div class="section-eyebrow">Parte 5 de 5</div>
+      <div class="section-title">Reflexões</div>
+      <p class="lead" style="margin-bottom:22px;">Sem certo ou errado — responda com o que vier primeiro à mente.</p>
+      <div id="quiz-open"></div>
+      <div class="actions-row"><button class="ghost" onclick="goToStep(4)">Voltar</button><button class="primary" id="btnFinish" onclick="finishQuiz()">Gerar meu Mapa</button></div>
+    </div>
+  </div>
+
+  <!-- ===================== RESULTS SCREEN ===================== -->
+  <div id="resultsScreen">
+    <div id="resultsContent">
+      <div class="result-header">
+        <div class="eyebrow">Seu diagnóstico</div>
+        <h1 id="resultName">Mapa de Sombras</h1>
+        <div class="name" id="resultDate"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-eyebrow">Numerologia Pitagórica · Signo · Dia de Nascimento</div>
+        <div class="section-title" style="font-size:1.25rem;margin-bottom:4px;">Seu mapa de potenciais pelos números</div>
+        <div class="medallion-row" id="numMedallions"></div>
+        <div id="numDetails"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-eyebrow">Padrão de apego</div>
+        <div class="section-title" style="font-size:1.25rem;margin-bottom:12px;">Como você tende a se vincular</div>
+        <div id="attachResult"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-eyebrow">Crenças ativas</div>
+        <div class="section-title" style="font-size:1.25rem;margin-bottom:16px;">Escassez · Merecimento · Pertencimento · Permissão</div>
+        <div id="beliefBars"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-eyebrow">Corpo</div>
+        <div class="section-title" style="font-size:1.25rem;margin-bottom:12px;">Carga psicossomática</div>
+        <div id="bodyResult"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-eyebrow">Persona</div>
+        <div class="section-title" style="font-size:1.25rem;margin-bottom:6px;">Arquétipos predominantes hoje</div>
+        <p class="lead" id="personaText" style="margin-bottom:14px;"></p>
+        <div class="arch-grid" id="personaChips"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-eyebrow">Sombra</div>
+        <div class="section-title" style="font-size:1.25rem;margin-bottom:6px;">Arquétipos reprimidos / a desenvolver</div>
+        <p class="lead" id="shadowText" style="margin-bottom:14px;"></p>
+        <div class="arch-grid" id="shadowChips"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-eyebrow">Bloqueios prioritários</div>
+        <div class="section-title" style="font-size:1.25rem;margin-bottom:14px;">O que está mais ativo agora</div>
+        <div id="blocksList"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-eyebrow">Nas palavras da pessoa</div>
+        <div class="section-title" style="font-size:1.25rem;margin-bottom:14px;">Respostas livres — chaves do inconsciente</div>
+        <div id="openAnswers"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-eyebrow">Mentoria personalizada</div>
+        <div class="section-title" style="font-size:1.25rem;margin-bottom:10px;">Ponto de partida sugerido</div>
+        <div class="starting-point" id="startingPoint"></div>
+      </div>
+
+      <footer class="disclaimer">
+        Este é um instrumento de autoconhecimento e desenvolvimento pessoal — numerologia, signo e psicossomática usados como linguagem simbólica e correlacional de autorreflexão, não como fato médico ou científico comprovado. Não substitui diagnóstico psicológico ou médico. Sintomas físicos persistentes devem sempre ser avaliados por um profissional de saúde.
+      </footer>
+    </div>
+
+    <div class="card no-print" id="sendCard">
+      <div class="section-eyebrow">Próximo passo</div>
+      <div class="section-title" style="font-size:1.2rem;margin-bottom:10px;">Baixe e envie seu mapa</div>
+      <p class="lead" style="margin-bottom:18px;">Clique em "Baixar Mapa em PDF" e depois envie o arquivo baixado para sua mentora pelo WhatsApp — o botão abaixo já abre a conversa pronta, você só precisa anexar o PDF.</p>
+      <div class="actions-row" style="justify-content:center;"><button class="primary" onclick="downloadPDF()">1. Baixar Mapa em PDF</button></div>
+      <div class="actions-row" style="justify-content:center;"><a class="ghost" style="text-decoration:none;display:inline-block;" id="waLink" href="#" target="_blank">2. Enviar por WhatsApp</a></div>
+    </div>
+    <div class="actions-row no-print" style="justify-content:center;margin-top:6px;">
+      <button class="ghost" id="btnRestart" onclick="restart()">Refazer diagnóstico</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ======================= DATA: APEGO (21 perguntas) ======================= */
+const attachmentQuestions = [
+  {id:'a1', style:'seguro', text:'Quando eu era criança, sentia que podia contar com meus cuidadores quando precisava.'},
+  {id:'a2', style:'seguro', text:'Consigo me aproximar das pessoas sem medo excessivo de ser abandonado(a).'},
+  {id:'a3', style:'seguro', text:'Sinto-me confortável tanto em ter intimidade quanto em ter independência nos relacionamentos.'},
+  {id:'a4', style:'seguro', text:'Lembro da minha infância com uma sensação geral de segurança, mesmo com dificuldades pontuais.'},
+  {id:'a17', style:'seguro', text:'Sinto que posso pedir ajuda sem que isso ameace minha independência.'},
+  {id:'a5', style:'ansioso', text:'Na infância, eu sentia que precisava me esforçar muito para receber atenção ou carinho.'},
+  {id:'a6', style:'ansioso', text:'Tenho medo frequente de que as pessoas que amo vão embora ou deixem de gostar de mim.'},
+  {id:'a7', style:'ansioso', text:'Fico ansioso(a) quando não recebo resposta rápida de alguém importante para mim.'},
+  {id:'a8', style:'ansioso', text:'Sinto que preciso de constante confirmação de que sou amado(a) para me sentir seguro(a).'},
+  {id:'a18', style:'ansioso', text:'Reviso mentalmente conversas repetidamente, com medo de ter dito algo errado.'},
+  {id:'a19', style:'ansioso', text:'Tenho dificuldade em confiar quando um relacionamento vai bem, esperando que algo dê errado.'},
+  {id:'a9', style:'evitativo', text:'Cresci aprendendo que era melhor resolver tudo sozinho(a), sem depender dos outros.'},
+  {id:'a10', style:'evitativo', text:'Tenho dificuldade em me abrir emocionalmente, mesmo com pessoas próximas.'},
+  {id:'a11', style:'evitativo', text:'Prefiro manter distância emocional a correr o risco de ser magoado(a).'},
+  {id:'a12', style:'evitativo', text:'Sinto-me desconfortável quando alguém quer muita intimidade ou proximidade comigo.'},
+  {id:'a20', style:'evitativo', text:'Prefiro terminar um relacionamento a admitir que preciso de alguém.'},
+  {id:'a13', style:'desorganizado', text:'Na minha infância, as pessoas que deveriam me proteger também eram fonte de medo ou instabilidade.'},
+  {id:'a14', style:'desorganizado', text:'Sinto uma mistura de desejo de proximidade e medo de me aproximar das pessoas.'},
+  {id:'a15', style:'desorganizado', text:'Meus relacionamentos costumam ser intensos e imprevisíveis, alternando entre aproximação e afastamento.'},
+  {id:'a16', style:'desorganizado', text:'Tenho dificuldade em confiar nos meus próprios sentimentos dentro de um relacionamento.'},
+  {id:'a21', style:'desorganizado', text:'Já fui descrito(a) por outras pessoas como imprevisível nos relacionamentos.'},
+];
+
+/* ======================= DATA: CRENÇAS (25 perguntas) ======================= */
+const beliefQuestions = [
+  {id:'b1', cat:'escassez', text:'Sinto que nunca há o suficiente (dinheiro, tempo, amor, oportunidades) na minha vida.'},
+  {id:'b2', cat:'escassez', text:'Tenho medo de que, se eu tiver muito, vou perder tudo depois.'},
+  {id:'b3', cat:'escassez', text:'Acredito que para eu ganhar, alguém precisa perder.'},
+  {id:'b4', cat:'escassez', text:'Vivo em estado de alerta, como se algo bom pudesse acabar a qualquer momento.'},
+  {id:'b5', cat:'escassez', text:'Guardo recursos (dinheiro, energia, afeto) por medo de faltar depois.'},
+  {id:'b21', cat:'escassez', text:'Tenho dificuldade em comemorar conquistas porque já estou pensando no que pode faltar depois.'},
+  {id:'b22', cat:'escassez', text:'Sinto inveja ou desconforto quando vejo outras pessoas prosperando.'},
+  {id:'b6', cat:'merecimento', text:'Sinto que preciso sofrer ou me esforçar excessivamente para merecer algo bom.'},
+  {id:'b7', cat:'merecimento', text:'Sabôto momentos de sucesso ou reconhecimento.'},
+  {id:'b8', cat:'merecimento', text:'Sinto culpa quando as coisas vão bem para mim.'},
+  {id:'b9', cat:'merecimento', text:'Acredito, no fundo, que não sou digno(a) do que desejo.'},
+  {id:'b10', cat:'merecimento', text:'Tenho dificuldade em receber (elogios, presentes, ajuda) sem retribuir imediatamente.'},
+  {id:'b23', cat:'merecimento', text:'Quando recebo algo de graça, sinto que preciso "pagar" de alguma forma, mesmo sem ser cobrado(a).'},
+  {id:'b11', cat:'pertencimento', text:'Sinto que não me encaixo verdadeiramente em nenhum grupo ou lugar.'},
+  {id:'b12', cat:'pertencimento', text:'Tenho medo de mostrar quem realmente sou, por medo de rejeição.'},
+  {id:'b13', cat:'pertencimento', text:'Sinto que preciso mudar quem eu sou para ser aceito(a).'},
+  {id:'b14', cat:'pertencimento', text:'Sinto-me sozinho(a) mesmo quando estou cercado(a) de pessoas.'},
+  {id:'b15', cat:'pertencimento', text:'Acredito que, se as pessoas me conhecessem de verdade, se afastariam.'},
+  {id:'b24', cat:'pertencimento', text:'Evito falar sobre minhas conquistas com medo de afastar as pessoas.'},
+  {id:'b16', cat:'permissao', text:'Sinto que preciso da aprovação dos outros antes de agir.'},
+  {id:'b17', cat:'permissao', text:'Tenho dificuldade em fazer escolhas só porque quero, sem justificar para ninguém.'},
+  {id:'b18', cat:'permissao', text:'Sinto que não tenho o direito de priorizar minhas próprias necessidades.'},
+  {id:'b19', cat:'permissao', text:'Adio meus desejos e sonhos esperando um momento "permitido" para realizá-los.'},
+  {id:'b20', cat:'permissao', text:'Sinto que preciso da permissão de alguém (pai, mãe, parceiro, sociedade) para viver como quero.'},
+  {id:'b25', cat:'permissao', text:'Sinto que preciso ter um motivo "importante o suficiente" para dizer não a alguém.'},
+];
+
+/* ======================= DATA: ARQUÉTIPOS (29 perguntas) ======================= */
+const archetypeQuestions = [
+  {id:'ar1', arch:'Inocente', text:'Prefiro acreditar no lado bom das pessoas e das situações.'},
+  {id:'ar2', arch:'Inocente', text:'Tenho um otimismo natural, mesmo diante de dificuldades.'},
+  {id:'ar3', arch:'Órfão', text:'Sinto-me frequentemente desamparado(a) ou como se precisasse ser resgatado(a).'},
+  {id:'ar4', arch:'Órfão', text:'Tenho dificuldade em confiar que serei cuidado(a) ou apoiado(a).'},
+  {id:'ar25', arch:'Órfão', text:'Tenho a sensação recorrente de que fui deixado(a) para se virar sozinho(a) cedo demais na vida.'},
+  {id:'ar5', arch:'Guerreiro', text:'Enfrento desafios de frente, mesmo quando é difícil.'},
+  {id:'ar6', arch:'Guerreiro', text:'Tenho disciplina e força de vontade para lutar pelo que quero.'},
+  {id:'ar26', arch:'Guerreiro', text:'Consigo dizer não e sustentar minha posição mesmo sob pressão.'},
+  {id:'ar7', arch:'Cuidador', text:'Coloco as necessidades dos outros à frente das minhas com frequência.'},
+  {id:'ar8', arch:'Cuidador', text:'Sinto-me realizado(a) quando estou cuidando ou ajudando alguém.'},
+  {id:'ar9', arch:'Explorador', text:'Tenho necessidade constante de descobrir coisas novas e sair da rotina.'},
+  {id:'ar10', arch:'Explorador', text:'Sinto-me sufocado(a) quando preciso seguir regras rígidas por muito tempo.'},
+  {id:'ar11', arch:'Rebelde', text:'Questiono regras e estruturas que não fazem sentido para mim.'},
+  {id:'ar12', arch:'Rebelde', text:'Sinto-me atraído(a) por romper padrões e fazer diferente do esperado.'},
+  {id:'ar13', arch:'Amante', text:'Valorizo profundamente a conexão emocional e a intimidade nos relacionamentos.'},
+  {id:'ar14', arch:'Amante', text:'Sinto as coisas de forma intensa e me conecto facilmente com beleza e prazer.'},
+  {id:'ar27', arch:'Amante', text:'Priorizo experiências que envolvem prazer, beleza e conexão profunda, mesmo que isso exija vulnerabilidade.'},
+  {id:'ar15', arch:'Criador', text:'Sinto necessidade de criar algo novo (arte, projetos, ideias) regularmente.'},
+  {id:'ar16', arch:'Criador', text:'Fico incomodado(a) quando não tenho espaço para expressar minha criatividade.'},
+  {id:'ar28', arch:'Criador', text:'Sinto frustração genuína quando um projeto meu fica só na ideia e nunca sai do papel.'},
+  {id:'ar17', arch:'Bobo', text:'Consigo rir de mim mesmo(a) e não levar tudo tão a sério.'},
+  {id:'ar18', arch:'Bobo', text:'Uso o humor com frequência para lidar com situações difíceis.'},
+  {id:'ar19', arch:'Sábio', text:'Busco entender o porquê das coisas antes de agir.'},
+  {id:'ar20', arch:'Sábio', text:'As pessoas costumam me procurar para pedir conselhos ou orientação.'},
+  {id:'ar21', arch:'Mago', text:'Acredito na minha capacidade de transformar realidades através de escolhas conscientes.'},
+  {id:'ar22', arch:'Mago', text:'Sinto que consigo enxergar possibilidades onde outros veem só obstáculos.'},
+  {id:'ar29', arch:'Mago', text:'Já vivenciei momentos em que uma mudança de perspectiva minha mudou completamente um resultado que parecia fixo.'},
+  {id:'ar23', arch:'Governante', text:'Sinto-me confortável assumindo liderança e responsabilidade sobre situações.'},
+  {id:'ar24', arch:'Governante', text:'Gosto de criar ordem, estrutura e organização ao meu redor.'},
+];
+
+/* ======================= DATA: CORPO / PSICOSSOMÁTICA (10 perguntas) ======================= */
+const bodyQuestions = [
+  {id:'p1', text:'Tenho dores de cabeça ou enxaquecas com frequência.'},
+  {id:'p2', text:'Sinto desconfortos digestivos (dor de estômago, azia, intestino alterado) associados a momentos de estresse.'},
+  {id:'p3', text:'Sinto tensão muscular recorrente (pescoço, ombros, mandíbula, costas).'},
+  {id:'p4', text:'Tenho crises alérgicas, rinite ou sinusite com frequência.'},
+  {id:'p5', text:'Fico gripado(a) ou resfriado(a) com mais facilidade que a maioria das pessoas ao meu redor.'},
+  {id:'p6', text:'Sinto o coração acelerar ou "disparar" em situações de tensão emocional, mesmo sem esforço físico.'},
+  {id:'p7', text:'Tenho dificuldade para dormir ou o sono não é reparador.'},
+  {id:'p8', text:'Percebo reações na pele (coceira, manchas, acne, ressecamento) em períodos de mais estresse emocional.'},
+  {id:'p9', text:'Sinto fadiga ou cansaço físico mesmo sem grande esforço, especialmente após situações emocionalmente difíceis.'},
+  {id:'p10', text:'Meu corpo "trava" ou fica rígido em situações de conflito ou confronto.'},
+];
+
+/* ======================= DATA: REFLEXÕES ABERTAS ======================= */
+const openQuestions = [
+  {id:'s1', type:'situational', text:'Alguém te convida para viajar daqui a 3 meses para o lugar dos seus sonhos. Qual seria sua resposta na hora, e o que você sentiria no corpo?'},
+  {id:'s2', type:'situational', text:'Pense no carro que você sonha em ter um dia. Agora pense no carro que você realmente acredita que vai conseguir ter. Descreva os dois — o que essa diferença (ou semelhança) revela pra você?'},
+  {id:'o1', type:'open', text:'Como foi a sua infância, em poucas palavras?'},
+  {id:'o2', type:'open', text:'Qual você sente que é o seu propósito de vida?'},
+  {id:'o3', type:'open', text:'O que te impede de viver esse propósito hoje?'},
+  {id:'o4', type:'open', text:'Liste as 10 coisas mais importantes para você hoje (pessoas, valores, objetos, sensações).'},
+  {id:'o5', type:'open', text:'O que é sucesso, para você?'},
+];
+
+/* ======================= DESCRITIVOS ======================= */
+const attachmentInfo = {
+  seguro: {label:'Apego Seguro', color:'var(--seguro)', text:'Você tende a confiar nas pessoas e em si mesmo(a) para sustentar vínculos. Consegue equilibrar intimidade e autonomia sem que isso vire ameaça. Isso é um recurso valioso: pode ser usado como base para os outros pilares do processo.'},
+  ansioso: {label:'Apego Ansioso', color:'var(--ansioso)', text:'Seus vínculos costumam vir acompanhados de medo de abandono e busca intensa por validação externa. Você tende a se esforçar demais para garantir proximidade, o que pode gerar exaustão emocional e relações desequilibradas.'},
+  evitativo: {label:'Apego Evitativo', color:'var(--evitativo)', text:'Você aprendeu, provavelmente ainda na infância, que era mais seguro contar apenas consigo mesmo(a). Isso desenvolveu uma independência real, mas também uma dificuldade de abrir espaço genuíno para intimidade e apoio.'},
+  desorganizado: {label:'Apego Desorganizado', color:'var(--desorganizado)', text:'Seus vínculos parecem alternar entre desejo de proximidade e medo dela — um padrão comum quando figuras de cuidado também foram, em algum momento, fonte de instabilidade. Esse é o padrão que mais se beneficia de um processo estruturado de reconstrução de segurança interna.'}
+};
+
+const beliefInfo = {
+  escassez: {label:'Escassez', desc:'sensação de que nunca há o suficiente e medo de perder o que se conquista', action:'trabalhar segurança interna diante da abundância e tolerância a "ter o bastante"'},
+  merecimento: {label:'Merecimento', desc:'dificuldade em se sentir digno(a) do que deseja, culpa diante do sucesso', action:'desconstruir a equação sofrimento = valor, e treinar receber sem culpa'},
+  pertencimento: {label:'Pertencimento', desc:'medo de não se encaixar e de ser rejeitado(a) ao se mostrar autêntico(a)', action:'fortalecer a expressão autêntica em ambientes seguros, ampliando aos poucos'},
+  permissao: {label:'Permissão', desc:'necessidade de aprovação externa antes de agir ou priorizar a si mesmo(a)', action:'praticar decisões autônomas pequenas até internalizar o direito de escolha'}
+};
+
+const archTraits = {
+  Inocente:'otimismo e fé no potencial positivo das situações', 'Órfão':'realismo, empatia com o sofrimento e forte desejo de pertencimento',
+  Guerreiro:'coragem, disciplina e capacidade de enfrentar desafios de frente', Cuidador:'generosidade e disponibilidade genuína para apoiar o outro',
+  Explorador:'liberdade, curiosidade e busca por autenticidade fora do óbvio', Rebelde:'ruptura de padrões, originalidade e coragem de questionar',
+  Amante:'intensidade emocional, conexão profunda e apreciação da beleza', Criador:'expressão, inovação e necessidade de dar forma a algo próprio',
+  Bobo:'leveza, humor e capacidade de não se levar tão a sério', 'Sábio':'busca por compreensão, verdade e clareza antes de agir',
+  Mago:'visão de possibilidades e capacidade de transformação consciente', Governante:'liderança natural, senso de ordem e responsabilidade'
+};
+
+const archInvite = {
+  Inocente:'dificuldade em confiar e se permitir esperança, mesmo quando as coisas começam a melhorar', 'Órfão':'sombra já bastante presente — sensação de desamparo pode estar no centro de outros padrões',
+  Guerreiro:'dificuldade em se posicionar, defender limites ou sustentar decisões sob pressão', Cuidador:'dificuldade em pedir ajuda ou reconhecer as próprias necessidades',
+  Explorador:'sensação de estar preso(a) em uma rotina que não é verdadeiramente sua', Rebelde:'dificuldade em romper padrões antigos, mesmo sabendo que não servem mais',
+  Amante:'dificuldade em se permitir vulnerabilidade, prazer e conexão profunda sem culpa', Criador:'bloqueio criativo — ideias e potenciais que não encontram espaço para se expressar',
+  Bobo:'excesso de seriedade e rigidez diante da própria vida e dos próprios erros', 'Sábio':'dificuldade em confiar no próprio discernimento e buscar clareza antes de agir por impulso',
+  Mago:'dificuldade em acreditar na própria capacidade de transformar a realidade que vive', Governante:'dificuldade em assumir responsabilidade e liderança sobre a própria vida'
+};
+
+const numberMeanings = {
+  1:{keyword:'Liderança e Iniciativa', potencial:'capacidade nata de iniciar, liderar e abrir novos caminhos', sombra:'autoritarismo, impaciência ou medo de depender dos outros', arquetipo:'Guerreiro'},
+  2:{keyword:'Cooperação e Sensibilidade', potencial:'talento para parceria, diplomacia e escuta profunda', sombra:'dependência emocional e dificuldade em decidir sozinho(a)', arquetipo:'Cuidador'},
+  3:{keyword:'Expressão e Criatividade', potencial:'comunicação, criatividade e alegria de viver', sombra:'dispersão e medo de ser levado(a) a sério', arquetipo:'Criador'},
+  4:{keyword:'Estrutura e Disciplina', potencial:'organização, praticidade e capacidade de construir bases sólidas', sombra:'rigidez e resistência a mudanças', arquetipo:'Governante'},
+  5:{keyword:'Liberdade e Movimento', potencial:'adaptabilidade, curiosidade e coragem para mudar', sombra:'inconstância e fuga de compromissos', arquetipo:'Explorador'},
+  6:{keyword:'Responsabilidade e Harmonia', potencial:'cuidado, senso de justiça e compromisso com o coletivo', sombra:'excesso de controle sobre os outros e dificuldade em receber cuidado', arquetipo:'Cuidador'},
+  7:{keyword:'Introspecção e Sabedoria', potencial:'profundidade analítica, espiritualidade e busca por verdade', sombra:'isolamento e intelectualização das emoções', arquetipo:'Sábio'},
+  8:{keyword:'Poder e Materialidade', potencial:'visão estratégica e capacidade de gerar e administrar recursos', sombra:'relação conflituosa com dinheiro e poder', arquetipo:'Governante'},
+  9:{keyword:'Compaixão e Humanidade', potencial:'generosidade, visão ampla e desapego', sombra:'dificuldade em estabelecer limites e sacrifício excessivo de si', arquetipo:'Sábio'},
+  11:{keyword:'Inspiração e Intuição', potencial:'sensibilidade elevada e capacidade de inspirar através de uma visão além do óbvio', sombra:'ansiedade e autocobrança excessiva', arquetipo:'Mago'},
+  22:{keyword:'Construção Mestra', potencial:'capacidade de transformar grandes ideias em realizações concretas', sombra:'peso de expectativas próprias e medo de não estar à altura do próprio potencial', arquetipo:'Mago'}
+};
+
+/* Dia de nascimento (1-31) — texto próprio, inspirado na estrutura tradicional da numerologia cabalística (temas de cada dia), reescrito integralmente. */
+const dayMeanings = {
+  1:{theme:'Dia da Liderança', desc:'Iniciativa nata, criatividade e forte vontade própria. Tende a preferir liderar a seguir, e precisa cuidar para não virar autoritarismo quando contrariado.'},
+  2:{theme:'Dia da Diplomacia', desc:'Talento para harmonizar grupos e parcerias, sensibilidade aos detalhes do ambiente. Tende a subestimar a própria capacidade e ceder demais espaço aos outros.'},
+  3:{theme:'Dia da Popularidade', desc:'Comunicação fácil, criatividade e simpatia natural. Tende a ter muitos começos e poucos fins, precisando de foco para sustentar projetos até o final.'},
+  4:{theme:'Dia da Persistência', desc:'Disciplina, organização e capacidade de construir bases sólidas. Tende à rigidez e resistência a mudanças quando as coisas fogem do planejado.'},
+  5:{theme:'Dia da Versatilidade', desc:'Adaptação rápida, curiosidade e amor à liberdade. Tende à inconstância e impulsividade, precisando aprender a sustentar compromissos.'},
+  6:{theme:'Dia do Amor', desc:'Acolhimento, senso de família e harmonia. Tende ao ciúme ou à possessividade quando se sente inseguro(a) em um vínculo importante.'},
+  7:{theme:'Dia da Inspiração', desc:'Profundidade analítica, espiritualidade e busca por verdade. Tende ao isolamento e a se sentir incompreendido(a).'},
+  8:{theme:'Dia do Êxito Material', desc:'Visão estratégica para negócios e capacidade executiva. Tende à desconfiança e ao controle quando o tema é dinheiro ou poder.'},
+  9:{theme:'Dia do Humanismo', desc:'Generosidade, compaixão e visão ampla do mundo. Tende à dispersão e à insegurança quanto ao próprio valor.'},
+  10:{theme:'Dia da Autoconfiança', desc:'Uma versão amadurecida do 1 — liderança que já passou por provações e ganhou mais consistência.'},
+  11:{theme:'Dia da Harmonia (número mestre)', desc:'Sensibilidade e intuição muito elevadas, com potencial real de inspirar outras pessoas — mas também mais ansiedade e autocobrança do que a média.'},
+  12:{theme:'Dia da Auto-Expressão', desc:'Criatividade que precisa de estrutura (o 1 organiza o impulso criativo do 3) para se realizar de forma consistente.'},
+  13:{theme:'Dia da Perícia', desc:'Por trás de uma aparência leve, esconde um grande talento prático e capacidade de construir (tema do 4). A disciplina é o caminho de superação.'},
+  14:{theme:'Dia da Compreensão', desc:'Gosto por mudança e movimento que precisa de responsabilidade e equilíbrio para não virar dispersão.'},
+  15:{theme:'Dia do Magnetismo', desc:'Forte capacidade de atrair pessoas e recursos, com um lado acolhedor e caloroso. Precisa cuidar do excesso de indulgência.'},
+  16:{theme:'Dia do Triunfo', desc:'Aprendizado que geralmente vem por experiências intensas ou quedas — a introspecção depois da crise costuma ser o grande ganho desse dia.'},
+  17:{theme:'Dia da Perspicácia', desc:'Ambição com uma camada espiritual por trás — o poder pessoal funciona melhor quando está a serviço de um propósito maior que o próprio ego.'},
+  18:{theme:'Dia do Poder Mental', desc:'Capacidade de liderança com viés humanitário. Precisa equilibrar o quanto dá e o quanto permite receber dos outros.'},
+  19:{theme:'Dia do Caráter', desc:'Independência conquistada com esforço — uma autossuficiência que amadureceu ao longo do tempo, não que nasceu pronta.'},
+  20:{theme:'Dia da Sensibilidade', desc:'Floresce mais em parceria do que sozinho(a); a intuição desse dia é voltada para a cooperação e a leitura fina do outro.'},
+  21:{theme:'Dia do Idealismo', desc:'Comunicação social e talento natural para unir pessoas em torno de uma ideia ou causa.'},
+  22:{theme:'Dia da Praticidade (número mestre)', desc:'Visão de longo alcance e grande capacidade de transformar ideias em realizações concretas — junto com uma tendência real a tensão nervosa que pede descanso e equilíbrio.'},
+  23:{theme:'Dia da Persuasão', desc:'Comunicação envolvente, gosto por viagens e novidades. Sensibilidade alta, que pode virar instabilidade de humor sob pressão.'},
+  24:{theme:'Dia da União', desc:'Forte vínculo com família e lar, habilidade prática e calor humano — tende a se tornar o "centro" de qualquer grupo que participa.'},
+  25:{theme:'Dia do Progresso', desc:'Busca por profundidade e domínio de conhecimento, perfeccionismo consigo e com os outros. Tende a subestimar as próprias qualidades.'},
+  26:{theme:'Dia da Justiça', desc:'Senso prático de negócios, organização e forte senso de responsabilidade. Pode parecer distante, mas costuma estar sempre pronto(a) a ajudar.'},
+  27:{theme:'Dia da Audácia', desc:'Sensibilidade e mente criativa, com tendência a esconder tensões internas por trás de uma aparência racional ou distante.'},
+  28:{theme:'Dia do Querer', desc:'Vontade forte e energia para empreender, com uma contradição interna comum: nasce com o dom de realizar, mas vive se queixando até se libertar dessa voz.'},
+  29:{theme:'Dia da Espiritualidade (número mestre 11 camuflado: 2+9=11)', desc:'Intuição muito elevada e capacidade de inspirar, com oscilações emocionais fortes — tende a viver poucos meios-termos, indo de um extremo ao outro.'},
+  30:{theme:'Dia da Realização', desc:'Expressão criativa plena e carisma natural, com uma tendência a se autodesvalorizar que precisa ser trabalhada conscientemente.'},
+  31:{theme:'Dia da Habilidade', desc:'Disciplina aplicada a projetos pessoais e forte capacidade de trabalho, com idealismo que às vezes é mal interpretado pelos outros.'}
+};
+
+/* ======================= NUMEROLOGIA ======================= */
+const pythValues = {A:1,B:2,C:3,D:4,E:5,F:6,G:7,H:8,I:9,J:1,K:2,L:3,M:4,N:5,O:6,P:7,Q:8,R:9,S:1,T:2,U:3,V:4,W:5,X:6,Y:7,Z:8};
+const vowelSet = new Set(['A','E','I','O','U']);
+
+function normalizeName(str){ return str.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z ]/g,''); }
+function sumLetters(str, includeFn){ let sum=0; for(const ch of str){ if(ch===' ') continue; if(!includeFn(ch)) continue; sum += pythValues[ch]||0; } return sum; }
+function sumDigits(n){ return String(Math.abs(n)).split('').reduce((a,b)=>a+parseInt(b,10),0); }
+function reduceKeepMaster(n){ while(n>9 && ![11,22,33].includes(n)){ n = sumDigits(n); } return n; }
+function reduceSingle(n){ while(n>9){ n = sumDigits(n); } return n; }
+function meaningFor(n){ return numberMeanings[n] || numberMeanings[reduceSingle(n)]; }
+
+function computeLifePath(y,m,d){
+  const allDigits = `${d}${m}${y}`.split('').map(Number);
+  let total = allDigits.reduce((a,b)=>a+b,0);
+  const history = [total];
+  while(total>9 && ![11,22,33].includes(total)){ total = sumDigits(total); history.push(total); }
+  const lifePathFull = total;
+
+  const dR = reduceKeepMaster(sumDigits(d));
+  const mR = reduceKeepMaster(sumDigits(m));
+  const yR = reduceKeepMaster(sumDigits(y));
+  const lifePathSeparate = reduceKeepMaster(dR+mR+yR);
+
+  const masterInHistory = history.find(v => [11,22,33].includes(v)) || null;
+  const camouflaged = !!masterInHistory && lifePathSeparate !== masterInHistory && ![11,22,33].includes(lifePathSeparate);
+
+  return { lifePath: lifePathFull, lifePathAlt: lifePathSeparate, camouflaged, masterFound: masterInHistory };
+}
+
+function computeChallenges(y,m,d){
+  const dS = reduceSingle(d), mS = reduceSingle(m), yS = reduceSingle(y);
+  const c1 = Math.abs(dS-mS), c2 = Math.abs(dS-yS), c3 = Math.abs(c1-c2), c4 = Math.abs(mS-yS);
+  return {c1,c2,c3,c4};
+}
+
+function challengeText(n){
+  if(n===0) return 'sem uma tônica única — fase de consolidar múltiplos aprendizados ao mesmo tempo';
+  return meaningFor(n).sombra;
+}
+
+const zodiacSigns = [
+  {name:'Áries', start:[3,21], end:[4,19], desc:'iniciativa, coragem e impulso para começar coisas novas'},
+  {name:'Touro', start:[4,20], end:[5,20], desc:'estabilidade, prazer sensorial e persistência'},
+  {name:'Gêmeos', start:[5,21], end:[6,20], desc:'comunicação, curiosidade e versatilidade mental'},
+  {name:'Câncer', start:[6,21], end:[7,22], desc:'sensibilidade, proteção e vínculo emocional profundo'},
+  {name:'Leão', start:[7,23], end:[8,22], desc:'expressão pessoal, criatividade e desejo de reconhecimento'},
+  {name:'Virgem', start:[8,23], end:[9,22], desc:'análise, praticidade e busca por aperfeiçoamento'},
+  {name:'Libra', start:[9,23], end:[10,22], desc:'equilíbrio, relação com o outro e senso de justiça'},
+  {name:'Escorpião', start:[10,23], end:[11,21], desc:'intensidade emocional, transformação e profundidade'},
+  {name:'Sagitário', start:[11,22], end:[12,21], desc:'expansão, liberdade e busca por sentido'},
+  {name:'Capricórnio', start:[12,22], end:[1,19], desc:'disciplina, responsabilidade e construção de longo prazo'},
+  {name:'Aquário', start:[1,20], end:[2,18], desc:'originalidade, senso coletivo e necessidade de liberdade'},
+  {name:'Peixes', start:[2,19], end:[3,20], desc:'sensibilidade, intuição e conexão com o intangível'}
+];
+function getZodiac(m,d){
+  for(const s of zodiacSigns){
+    const [sm,sd]=s.start, [em,ed]=s.end;
+    if(sm===em){ if(m===sm && d>=sd && d<=ed) return s; continue; }
+    if(sm<em){ if((m===sm&&d>=sd)||(m===em&&d<=ed)||(m>sm&&m<em)) return s; }
+    else { if((m===sm&&d>=sd)||(m===em&&d<=ed)) return s; }
+  }
+  return zodiacSigns[0];
+}
+
+function computeNumerology(fullName, birthDateStr){
+  const clean = normalizeName(fullName);
+  const expression = reduceKeepMaster(sumLetters(clean, ()=>true));
+  const motivation = reduceKeepMaster(sumLetters(clean, ch=>vowelSet.has(ch)));
+  const personality = reduceKeepMaster(sumLetters(clean, ch=>!vowelSet.has(ch)));
+
+  const [y,m,d] = birthDateStr.split('-').map(Number);
+  const lp = computeLifePath(y,m,d);
+  const challenges = computeChallenges(y,m,d);
+
+  const currentYear = new Date().getFullYear();
+  const personalYear = reduceKeepMaster(sumDigits(d)+sumDigits(m)+sumDigits(currentYear));
+
+  const zodiac = getZodiac(m,d);
+  const dayInfo = dayMeanings[d];
+
+  return {
+    expression, motivation, personality,
+    lifePath: lp.lifePath, lifePathAlt: lp.lifePathAlt, camouflaged: lp.camouflaged, masterFound: lp.masterFound,
+    challenges, personalYear, zodiac, day: d, dayInfo
+  };
+}
+
+/* ======================= MÁXIMOS DINÂMICOS (para % justo entre categorias com nº diferente de perguntas) ======================= */
+const beliefMax = {};
+beliefQuestions.forEach(q => { beliefMax[q.cat] = (beliefMax[q.cat]||0) + 5; });
+const archMax = {};
+archetypeQuestions.forEach(q => { archMax[q.arch] = (archMax[q.arch]||0) + 5; });
+
+/* ======================= RENDER QUIZ ======================= */
+const steps = ['intro','1','2','3','4','5'];
+const progressLabels = ['Início','Apego','Crenças','Arquétipos','Corpo','Reflexões'];
+
+function renderProgress(current){
+  const bar = document.getElementById('progressBar');
+  bar.innerHTML = progressLabels.map((l,i)=>{
+    let cls='step'; if(i===current) cls+=' active'; else if(i<current) cls+=' done';
+    return `<div class="${cls}">${l}</div>`;
+  }).join('');
+}
+function renderScale(name){
+  let html = '<div class="scale">';
+  for(let v=1; v<=5; v++){ html += `<input type="radio" name="${name}" id="${name}-${v}" value="${v}"><label for="${name}-${v}">${v}</label>`; }
+  html += '</div><div class="scale-caption"><span>Nunca</span><span>Sempre</span></div>';
+  return html;
+}
+function renderQuizBlock(containerId, questions){
+  document.getElementById(containerId).innerHTML = questions.map(q=>`<div class="q-block"><div class="q-text">${q.text}</div>${renderScale(q.id)}</div>`).join('');
+}
+function renderOpenBlock(containerId, questions){
+  document.getElementById(containerId).innerHTML = questions.map(q=>`<div class="q-block"><div class="q-text">${q.text}</div><textarea id="${q.id}" rows="3" placeholder="Escreva livremente..."></textarea></div>`).join('');
+}
+
+renderQuizBlock('quiz-attachment', attachmentQuestions);
+renderQuizBlock('quiz-beliefs', beliefQuestions);
+renderQuizBlock('quiz-archetypes', archetypeQuestions);
+renderQuizBlock('quiz-body', bodyQuestions);
+renderOpenBlock('quiz-open', openQuestions);
+renderProgress(0);
+
+function goToStep(stepIndex){
+  document.getElementById('screen-'+steps[document.currentStepIdx ?? 0]).style.display = 'none';
+  document.currentStepIdx = stepIndex;
+  document.getElementById('screen-'+steps[stepIndex]).style.display = 'block';
+  renderProgress(stepIndex);
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+document.currentStepIdx = 0;
+
+function allAnswered(questions){ return questions.every(q => document.querySelector(`input[name="${q.id}"]:checked`)); }
+
+function startQuiz(){
+  const name = document.getElementById('userName').value.trim();
+  const birth = document.getElementById('userBirth').value;
+  const email = document.getElementById('userEmail').value.trim();
+  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const warn = document.getElementById('warn-intro');
+  if(name.length<3 || !birth || !emailOk){ warn.style.display='block'; return; }
+  warn.style.display='none';
+  goToStep(1);
+}
+
+function validateAndGo(fromIdx, toIdx){
+  const map = {1: attachmentQuestions, 2: beliefQuestions, 3: archetypeQuestions, 4: bodyQuestions};
+  const qs = map[fromIdx];
+  const warn = document.getElementById('warn-'+fromIdx);
+  if(!allAnswered(qs)){ warn.style.display='block'; warn.scrollIntoView({behavior:'smooth', block:'center'}); return; }
+  warn.style.display='none';
+  goToStep(toIdx);
+}
+
+function getVal(id){ const el = document.querySelector(`input[name="${id}"]:checked`); return el ? parseInt(el.value,10) : 0; }
+function getTextVal(id){ const el = document.getElementById(id); const v = el ? el.value.trim() : ''; return v || '(não respondido)'; }
+
+/* ======================= BUILD RECORD ======================= */
+function buildRecord(){
+  const fullName = document.getElementById('userName').value.trim();
+  const birthDate = document.getElementById('userBirth').value;
+  const email = document.getElementById('userEmail').value.trim();
+  const whats = document.getElementById('userWhats').value.trim();
+
+  const num = computeNumerology(fullName, birthDate);
+
+  const attachScores = {seguro:0, ansioso:0, evitativo:0, desorganizado:0};
+  attachmentQuestions.forEach(q => attachScores[q.style] += getVal(q.id));
+  const dominantAttach = Object.keys(attachScores).reduce((a,b)=> attachScores[a]>=attachScores[b]?a:b);
+
+  const beliefScores = {escassez:0, merecimento:0, pertencimento:0, permissao:0};
+  beliefQuestions.forEach(q => beliefScores[q.cat] += getVal(q.id));
+  const beliefPct = {};
+  Object.keys(beliefScores).forEach(k => beliefPct[k] = Math.round((beliefScores[k]/beliefMax[k])*100));
+
+  const archScores = {};
+  archetypeQuestions.forEach(q => { archScores[q.arch] = (archScores[q.arch]||0) + getVal(q.id); });
+  const archPct = {};
+  Object.keys(archScores).forEach(k => archPct[k] = Math.round((archScores[k]/archMax[k])*100));
+  const archSorted = Object.entries(archPct).sort((a,b)=> b[1]-a[1]);
+  const topArch = archSorted.slice(0,3);
+  const bottomArch = archSorted.slice(-2).reverse();
+
+  let bodySum = 0;
+  bodyQuestions.forEach(q => bodySum += getVal(q.id));
+  const bodyPct = Math.round((bodySum/(bodyQuestions.length*5))*100);
+
+  const openAnswers = {};
+  openQuestions.forEach(q => openAnswers[q.id] = getTextVal(q.id));
+
+  return {
+    meta: {fullName, email, whats, birthDate, savedAt: new Date().toISOString()},
+    num, dominantAttach, beliefPct, topArch, bottomArch, bodyPct, openAnswers
+  };
+}
+
+/* ======================= RENDER RECORD (tela) ======================= */
+function renderNumerologySection(target, num, topArch){
+  const medallions = [
+    {n:num.motivation, lbl:'Motivação (Alma)'},
+    {n:num.expression, lbl:'Expressão (Destino)'},
+    {n:num.personality, lbl:'Personalidade'},
+    {n:num.lifePath, lbl:'Caminho de Vida'},
+    {n:num.day, lbl:'Dia Natalício'},
+    {n:num.challenges.c4, lbl:'Desafio Principal'}
+  ];
+  const medallionsHTML = medallions.map(m=>`<div class="medallion"><div class="circle">${m.n}</div><div class="lbl">${m.lbl}</div></div>`).join('');
+
+  const mMot = meaningFor(num.motivation), mExp = meaningFor(num.expression), mPer = meaningFor(num.personality),
+        mLife = meaningFor(num.lifePath), mYear = meaningFor(num.personalYear);
+  const lifeArchMatch = topArch.some(([name]) => name === mLife.arquetipo);
+  const archNote = lifeArchMatch
+    ? `Isso confirma o arquétipo do(a) ${mLife.arquetipo}, já identificado como predominante na persona atual.`
+    : `Isso reforça o arquétipo do(a) ${mLife.arquetipo} como potencial numerológico — ainda não aparece entre os arquétipos mais expressos hoje, o que pode ser um convite de desenvolvimento.`;
+
+  const camoNote = num.camouflaged ? `<div class="camo-note">⚠ <strong>Número mestre camuflado identificado:</strong> somando os dígitos da data separadamente, o Caminho de Vida pareceria ${num.lifePathAlt}. Mas somando todos os dígitos da data de nascimento de uma vez (método que preserva números mestres), o resultado real é <strong>${num.lifePath}</strong>. Isso é um Caminho de Vida com influência de número mestre — potencial elevado, mas também mais intensidade e cobrança interna para lidar com esse potencial.</div>` : '';
+
+  const details = `
+    ${camoNote}
+    <div class="num-block"><div class="num-head"><span class="n">${num.motivation}</span><span class="k">Motivação (Número da Alma): ${mMot.keyword}</span></div><p>No fundo, o que mais te motiva é ${mMot.potencial}. Sombra a observar: ${mMot.sombra}.</p></div>
+    <div class="num-block"><div class="num-head"><span class="n">${num.expression}</span><span class="k">Expressão (Destino): ${mExp.keyword}</span></div><p>Seus talentos naturais a expressar no mundo giram em torno de ${mExp.potencial}.</p></div>
+    <div class="num-block"><div class="num-head"><span class="n">${num.personality}</span><span class="k">Personalidade (Impressão): ${mPer.keyword}</span></div><p>Você tende a ser percebido(a) externamente através de ${mPer.potencial}.</p></div>
+    <div class="num-block"><div class="num-head"><span class="n">${num.lifePath}</span><span class="k">Caminho de Vida: ${mLife.keyword}</span></div><p>Sua missão nesta etapa está ligada a ${mLife.potencial}. ${archNote}</p></div>
+    <div class="num-block"><div class="num-head"><span class="n">${num.day}</span><span class="k">${num.dayInfo.theme}</span></div><p>${num.dayInfo.desc}</p></div>
+    <div class="num-block">
+      <div class="num-head"><span class="n">${num.challenges.c4}</span><span class="k">Desafio Principal (mês × ano — vale a vida toda)</span></div>
+      <p>Tema central a superar ao longo da vida: ${challengeText(num.challenges.c4)}.</p>
+      <div class="phase-row">
+        <div class="phase-chip"><div class="pn">${num.challenges.c1}</div><div class="pl">1ª fase · juventude</div></div>
+        <div class="phase-chip"><div class="pn">${num.challenges.c2}</div><div class="pl">2ª fase · maturidade</div></div>
+        <div class="phase-chip"><div class="pn">${num.challenges.c3}</div><div class="pl">3ª fase · síntese</div></div>
+      </div>
+    </div>
+    <div class="num-block"><div class="num-head"><span class="n">${num.personalYear}</span><span class="k">Ano Pessoal ${new Date().getFullYear()}</span></div><p>Tônica de ${mYear.keyword.toLowerCase()} — bom momento para direcionar o plano considerando esse tema.</p></div>
+    <div class="num-block"><div class="num-head"><span class="n">♈</span><span class="k">Signo: ${num.zodiac.name}</span></div><p>Camada simbólica adicional — tema de ${num.zodiac.desc}. Usado aqui como ferramenta de autorreflexão, não como fato científico.</p></div>
+  `;
+  document.getElementById(target+'Medallions').innerHTML = medallionsHTML;
+  document.getElementById(target+'Details').innerHTML = details;
+}
+
+function renderRecord(record){
+  const {meta, num, dominantAttach, beliefPct, topArch, bottomArch, bodyPct, openAnswers} = record;
+
+  const firstName = meta.fullName.split(' ')[0];
+  document.getElementById('resultName').textContent = `Mapa de ${firstName}`;
+  document.getElementById('resultDate').textContent = new Date(meta.savedAt).toLocaleDateString('pt-BR', {day:'2-digit', month:'long', year:'numeric'});
+
+  renderNumerologySection('num', num, topArch);
+
+  const ai = attachmentInfo[dominantAttach];
+  document.getElementById('attachResult').innerHTML = `<span class="attach-badge" style="background:${ai.color};color:#fff;">${ai.label}</span><p class="lead">${ai.text}</p>`;
+
+  document.getElementById('beliefBars').innerHTML = Object.keys(beliefPct).map(k => `
+    <div class="bar-row"><div class="bar-label"><span>${beliefInfo[k].label}</span><span>${beliefPct[k]}%</span></div>
+    <div class="bar-track"><div class="bar-fill" style="width:${beliefPct[k]}%"></div></div></div>`).join('');
+
+  let bodyLabel, bodyText;
+  if(bodyPct < 40){ bodyLabel='Carga baixa'; bodyText='Frequência baixa de sinais físicos associados a estresse nos itens avaliados.'; }
+  else if(bodyPct < 65){ bodyLabel='Carga moderada'; bodyText='Frequência moderada de sinais físicos — pode valer a pena observar em conjunto com os padrões emocionais mapeados acima.'; }
+  else { bodyLabel='Carga alta'; bodyText='Frequência alta de sinais físicos associados a estresse — isso pode dialogar com os padrões de crença e apego identificados no restante do mapa.'; }
+  document.getElementById('bodyResult').innerHTML = `
+    <div class="bar-row"><div class="bar-label"><span>${bodyLabel}</span><span>${bodyPct}%</span></div>
+    <div class="bar-track"><div class="bar-fill" style="width:${bodyPct}%"></div></div></div>
+    <p class="lead" style="margin-top:8px;">${bodyText} Sintomas físicos persistentes devem sempre ser avaliados por um profissional de saúde — este dado é um complemento para a conversa com sua mentora, não um diagnóstico.</p>`;
+
+  const t1 = topArch[0][0], t2 = topArch[1][0];
+  document.getElementById('personaText').textContent = `Sua persona atual — a forma como você se apresenta ao mundo — está apoiada principalmente nos arquétipos do(a) ${t1} e do(a) ${t2}. As pessoas provavelmente reconhecem em você ${archTraits[t1]}, além de ${archTraits[t2]}.`;
+  document.getElementById('personaChips').innerHTML = topArch.map(([name,pct])=>`<div class="arch-chip"><div class="name">${name}</div><div class="desc">${archTraits[name]} — intensidade ${pct}%</div></div>`).join('');
+
+  const dominantBeliefKey = Object.keys(beliefPct).reduce((a,b)=> beliefPct[a]>=beliefPct[b]?a:b);
+  const b1 = bottomArch[0][0];
+  document.getElementById('shadowText').textContent = `Sua sombra parece envolver o arquétipo reprimido do(a) ${b1}, potencializado por uma crença de ${beliefInfo[dominantBeliefKey].label.toLowerCase()} bastante ativa e por um padrão de ${attachmentInfo[dominantAttach].label.toLowerCase()}. Na prática, isso pode aparecer como ${archInvite[b1]}.`;
+  document.getElementById('shadowChips').innerHTML = bottomArch.map(([name,pct])=>`<div class="arch-chip"><div class="name">${name}</div><div class="desc">Convite ao desenvolvimento — ${archInvite[name]}</div></div>`).join('');
+
+  const activeBlocks = Object.keys(beliefPct).filter(k => beliefPct[k] >= 55).sort((a,b)=> beliefPct[b]-beliefPct[a]);
+  const blocksListEl = document.getElementById('blocksList');
+  if(activeBlocks.length===0){
+    blocksListEl.innerHTML = `<p class="lead">Nenhuma crença limitante em nível crítico foi identificada — sinal de que os bloqueios atuais estão mais ligados ao padrão de apego e ao arquétipo reprimido do que a crenças centrais.</p>`;
+  } else {
+    blocksListEl.innerHTML = activeBlocks.map(k => `
+      <div class="block-item"><div class="pct">${beliefPct[k]}%</div><div class="txt"><strong>Crença de ${beliefInfo[k].label}</strong><span>${beliefInfo[k].desc}. Recomendação: ${beliefInfo[k].action}.</span></div></div>`).join('');
+  }
+
+  document.getElementById('openAnswers').innerHTML = openQuestions.map(q => `
+    <div class="quote-block"><div class="q">${q.text}</div><div class="a">"${openAnswers[q.id] || '(não respondido)'}"</div></div>`).join('');
+
+  let startingPillar, startingReason;
+  if(activeBlocks.length>0){
+    startingPillar = beliefInfo[activeBlocks[0]].label;
+    startingReason = `é o eixo de crença com maior intensidade (${beliefPct[activeBlocks[0]]}%) e costuma ser o que mais trava resultados práticos no dia a dia.`;
+  } else if(dominantAttach !== 'seguro'){
+    startingPillar = 'Regulação Emocional e Apego';
+    startingReason = `o padrão de apego (${attachmentInfo[dominantAttach].label}) é o fator mais ativo hoje, então a base do processo deve começar por segurança emocional antes de avançar para crenças específicas.`;
+  } else {
+    startingPillar = `Integração do arquétipo ${b1}`;
+    startingReason = `as crenças centrais e o apego já estão relativamente equilibrados — o próximo passo natural é desenvolver o arquétipo reprimido do(a) ${b1}.`;
+  }
+  document.getElementById('startingPoint').innerHTML = `<div class="eyebrow">Comece por aqui</div><p class="lead" style="margin:0;"><strong style="color:var(--gold-soft)">${startingPillar}</strong> — ${startingReason}</p>`;
+}
+
+/* ======================= CONTATO DA MENTORA ======================= */
+const MENTOR_WHATSAPP = '5531999841604';
+function setupSendLinks(fullName){
+  const msg = encodeURIComponent(`Olá! Meu nome é ${fullName}. Acabei de fazer o diagnóstico "Mapa de Sombras" e estou enviando meu PDF em anexo.`);
+  document.getElementById('waLink').href = `https://wa.me/${MENTOR_WHATSAPP}?text=${msg}`;
+}
+
+/* ======================= FINISH QUIZ ======================= */
+function finishQuiz(){
+  const warn = document.getElementById('warn-3');
+  if(!allAnswered(archetypeQuestions)){ warn.style.display='block'; return; }
+
+  const record = buildRecord();
+  renderRecord(record);
+  setupSendLinks(record.meta.fullName);
+  window._lastRecord = record;
+
+  document.getElementById('quizScreen').style.display='none';
+  document.getElementById('resultsScreen').style.display='block';
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+function restart(){
+  document.querySelectorAll('input[type=radio]').forEach(r => r.checked=false);
+  document.querySelectorAll('textarea').forEach(t => t.value='');
+  document.getElementById('userName').value='';
+  document.getElementById('userBirth').value='';
+  document.getElementById('userEmail').value='';
+  document.getElementById('userWhats').value='';
+  document.getElementById('resultsScreen').style.display='none';
+  document.getElementById('quizScreen').style.display='block';
+  document.currentStepIdx = 0;
+  goToStep(0);
+}
+
+/* ======================= GERADOR DE PDF NATIVO (jsPDF puro — sem html2canvas/captura de tela) ======================= */
+/* Desenha o relatório diretamente com texto vetorial: imune aos bugs de posicionamento
+   e recorte que aconteciam ao "fotografar" o HTML com html2canvas. */
+
+const PDF_PURPLE = [91, 44, 140];
+const PDF_YELLOW = [201, 151, 31];
+const PDF_YELLOW_BG = [253, 243, 217];
+const PDF_TEXT = [26, 26, 26];
+const PDF_MUTED = [92, 92, 92];
+const PDF_LINE = [226, 221, 236];
+
+function buildPdfDocument(record){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit:'mm', format:'a4', orientation:'portrait' });
+
+  const marginX = 18, pageW = 210, bottomLimit = 278;
+  const contentW = pageW - marginX*2;
+  let y = 22;
+
+  function checkBreak(h){ if(y + h > bottomLimit){ doc.addPage(); y = 22; } }
+  function setColor(c){ doc.setTextColor(c[0], c[1], c[2]); }
+
+  function eyebrow(txt){
+    checkBreak(7);
+    doc.setFont('helvetica','bold'); doc.setFontSize(8.5); setColor(PDF_YELLOW);
+    doc.text(txt.toUpperCase(), marginX, y);
+    y += 6;
+  }
+  function sectionTitle(txt){
+    checkBreak(9);
+    doc.setFont('times','normal'); doc.setFontSize(15); setColor(PDF_PURPLE);
+    doc.text(txt, marginX, y);
+    y += 9;
+  }
+  function paragraph(txt, opts){
+    opts = opts || {};
+    doc.setFont('helvetica', opts.bold ? 'bold' : 'normal');
+    doc.setFontSize(opts.size || 10);
+    setColor(opts.color || PDF_TEXT);
+    const w = opts.width || contentW;
+    const lines = doc.splitTextToSize(String(txt), w);
+    lines.forEach(function(line){
+      checkBreak(5.2);
+      doc.text(line, opts.x || marginX, y);
+      y += 5.2;
+    });
+    y += (opts.after !== undefined ? opts.after : 3);
+  }
+  function divider(){
+    checkBreak(8);
+    doc.setDrawColor(PDF_YELLOW[0], PDF_YELLOW[1], PDF_YELLOW[2]);
+    doc.setLineWidth(0.7);
+    doc.line(marginX, y, marginX + contentW, y);
+    y += 9;
+  }
+  function bar(label, pct){
+    checkBreak(11);
+    doc.setFont('helvetica','normal'); doc.setFontSize(10); setColor(PDF_TEXT);
+    doc.text(label, marginX, y);
+    doc.setFont('helvetica','bold'); setColor(PDF_PURPLE);
+    const pctTxt = pct + '%';
+    doc.text(pctTxt, marginX + contentW - doc.getTextWidth(pctTxt), y);
+    y += 3;
+    doc.setFillColor(238,238,238);
+    doc.roundedRect(marginX, y, contentW, 3, 1, 1, 'F');
+    doc.setFillColor(PDF_YELLOW[0], PDF_YELLOW[1], PDF_YELLOW[2]);
+    doc.roundedRect(marginX, y, contentW * Math.max(pct,2)/100, 3, 1, 1, 'F');
+    y += 9;
+  }
+  function badge(text, rgb){
+    checkBreak(11);
+    doc.setFont('helvetica','bold'); doc.setFontSize(10);
+    const w = doc.getTextWidth(text) + 10;
+    doc.setFillColor(rgb[0], rgb[1], rgb[2]);
+    doc.roundedRect(marginX, y - 5, w, 7.5, 3, 3, 'F');
+    doc.setTextColor(255,255,255);
+    doc.text(text, marginX + 5, y);
+    y += 11;
+  }
+  function highlightBox(label, body){
+    doc.setFont('helvetica','normal'); doc.setFontSize(10.5);
+    const lines = doc.splitTextToSize(body, contentW - 14);
+    const boxH = 12 + lines.length*5.2 + 4;
+    checkBreak(boxH + 4);
+    doc.setFillColor(PDF_YELLOW_BG[0], PDF_YELLOW_BG[1], PDF_YELLOW_BG[2]);
+    doc.setDrawColor(PDF_YELLOW[0], PDF_YELLOW[1], PDF_YELLOW[2]);
+    doc.roundedRect(marginX, y, contentW, boxH, 2, 2, 'FD');
+    doc.setFont('helvetica','bold'); doc.setFontSize(8); setColor(PDF_PURPLE);
+    doc.text(label.toUpperCase(), marginX + 6, y + 7);
+    doc.setFont('helvetica','normal'); doc.setFontSize(10.5); setColor(PDF_TEXT);
+    let ly = y + 14;
+    lines.forEach(function(l){ doc.text(l, marginX + 6, ly); ly += 5.2; });
+    y += boxH + 8;
+  }
+  function noteBox(body){
+    doc.setFont('helvetica','normal'); doc.setFontSize(9.5);
+    const lines = doc.splitTextToSize(body, contentW - 12);
+    const boxH = 6 + lines.length*4.6 + 4;
+    checkBreak(boxH + 4);
+    doc.setFillColor(PDF_YELLOW_BG[0], PDF_YELLOW_BG[1], PDF_YELLOW_BG[2]);
+    doc.setDrawColor(PDF_YELLOW[0], PDF_YELLOW[1], PDF_YELLOW[2]);
+    doc.roundedRect(marginX, y, contentW, boxH, 2, 2, 'FD');
+    setColor(PDF_TEXT);
+    let ly = y + 6;
+    lines.forEach(function(l){ doc.text(l, marginX + 6, ly); ly += 4.6; });
+    y += boxH + 8;
+  }
+  function centerText(text, cx, cy){
+    const w = doc.getTextWidth(text);
+    doc.text(text, cx - w/2, cy);
+  }
+  function medallions(items){
+    checkBreak(30);
+    const cols = items.length, colW = contentW/cols, r = 8;
+    const rowTop = y;
+    items.forEach(function(it, i){
+      const cx = marginX + colW*i + colW/2, cy = rowTop + r;
+      doc.setDrawColor(PDF_YELLOW[0], PDF_YELLOW[1], PDF_YELLOW[2]); doc.setLineWidth(0.6);
+      doc.circle(cx, cy, r, 'S');
+      doc.setFont('times','bold'); doc.setFontSize(13); setColor(PDF_PURPLE);
+      centerText(String(it.n), cx, cy + 1.6);
+      doc.setFont('helvetica','normal'); doc.setFontSize(6); setColor(PDF_MUTED);
+      const lbl = doc.splitTextToSize(it.lbl.toUpperCase(), colW - 2);
+      lbl.slice(0,2).forEach(function(ln, li){ centerText(ln, cx, cy + r + 4 + li*2.8); });
+    });
+    y = rowTop + r*2 + 12;
+  }
+  function chip(name, desc){
+    checkBreak(12);
+    doc.setFont('times','normal'); doc.setFontSize(11.5); setColor(PDF_PURPLE);
+    doc.text(name, marginX, y);
+    y += 5;
+    paragraph(desc, {size:9.5, color:PDF_MUTED, after:5});
+  }
+
+  /* ---------- CONTEÚDO ---------- */
+  const { meta, num, dominantAttach, beliefPct, topArch, bottomArch, bodyPct, openAnswers } = record;
+  const firstName = meta.fullName.split(' ')[0];
+  const dateStr = new Date(meta.savedAt).toLocaleDateString('pt-BR', {day:'2-digit', month:'long', year:'numeric'});
+
+  // Cabeçalho
+  doc.setFont('helvetica','bold'); doc.setFontSize(9); setColor(PDF_PURPLE);
+  doc.text('SEU DIAGNÓSTICO', marginX, y); y += 9;
+  doc.setFont('times','normal'); doc.setFontSize(24); setColor(PDF_PURPLE);
+  doc.text('Mapa de ' + firstName, marginX, y); y += 8;
+  doc.setFont('helvetica','normal'); doc.setFontSize(10); setColor(PDF_MUTED);
+  doc.text(dateStr, marginX, y); y += 4;
+  doc.setDrawColor(PDF_YELLOW[0],PDF_YELLOW[1],PDF_YELLOW[2]); doc.setLineWidth(1);
+  doc.line(marginX, y, marginX+contentW, y); y += 12;
+
+  // Numerologia
+  eyebrow('Numerologia · Signo · Dia de Nascimento');
+  sectionTitle('Seu mapa de potenciais pelos números');
+  medallions([
+    {n:num.motivation, lbl:'Motivação (Alma)'}, {n:num.expression, lbl:'Expressão (Destino)'},
+    {n:num.personality, lbl:'Personalidade'}, {n:num.lifePath, lbl:'Caminho de Vida'},
+    {n:num.day, lbl:'Dia Natalício'}, {n:num.challenges.c4, lbl:'Desafio Principal'}
+  ]);
+  if(num.camouflaged){
+    noteBox('Número mestre camuflado identificado: pelo método separado, o Caminho de Vida pareceria ' + num.lifePathAlt + '. Somando todos os dígitos da data de uma vez (método que preserva mestres), o resultado real é ' + num.lifePath + '.');
+  }
+  const mMot = meaningFor(num.motivation), mExp = meaningFor(num.expression), mPer = meaningFor(num.personality),
+        mLife = meaningFor(num.lifePath), mYear = meaningFor(num.personalYear);
+  const lifeArchMatch = topArch.some(function(a){ return a[0] === mLife.arquetipo; });
+  const archNote = lifeArchMatch
+    ? ('Isso confirma o arquétipo do(a) ' + mLife.arquetipo + ', já identificado como predominante na persona atual.')
+    : ('Isso reforça o arquétipo do(a) ' + mLife.arquetipo + ' como potencial numerológico — ainda não aparece entre os arquétipos mais expressos hoje.');
+
+  chip(num.motivation + '  Motivação: ' + mMot.keyword, 'No fundo, o que mais te motiva é ' + mMot.potencial + '. Sombra a observar: ' + mMot.sombra + '.');
+  chip(num.expression + '  Expressão (Destino): ' + mExp.keyword, 'Seus talentos naturais a expressar no mundo giram em torno de ' + mExp.potencial + '.');
+  chip(num.personality + '  Personalidade: ' + mPer.keyword, 'Você tende a ser percebido(a) externamente através de ' + mPer.potencial + '.');
+  chip(num.lifePath + '  Caminho de Vida: ' + mLife.keyword, 'Sua missão nesta etapa está ligada a ' + mLife.potencial + '. ' + archNote);
+  chip(num.day + '  ' + num.dayInfo.theme, num.dayInfo.desc);
+  chip(num.challenges.c4 + '  Desafio Principal (mês × ano — vida toda)', 'Tema central a superar: ' + challengeText(num.challenges.c4) + '. Fases: 1ª ' + num.challenges.c1 + ' · 2ª ' + num.challenges.c2 + ' · 3ª (síntese) ' + num.challenges.c3 + '.');
+  chip(num.personalYear + '  Ano Pessoal ' + new Date().getFullYear(), 'Tônica de ' + mYear.keyword.toLowerCase() + '.');
+  chip('Signo: ' + num.zodiac.name, 'Tema de ' + num.zodiac.desc + '. Usado como ferramenta simbólica, não como fato científico.');
+  divider();
+
+  // Apego
+  eyebrow('Padrão de Apego');
+  sectionTitle('Como você tende a se vincular');
+  const ai = attachmentInfo[dominantAttach];
+  const attachRgb = dominantAttach==='seguro' ? [76,138,107] : dominantAttach==='ansioso' ? [181,86,63] : dominantAttach==='evitativo' ? [76,107,138] : [122,76,138];
+  badge(ai.label, attachRgb);
+  paragraph(ai.text, {after:6});
+  divider();
+
+  // Crenças
+  eyebrow('Crenças Ativas');
+  sectionTitle('Escassez · Merecimento · Pertencimento · Permissão');
+  Object.keys(beliefPct).forEach(function(k){ bar(beliefInfo[k].label, beliefPct[k]); });
+  y += 3;
+  divider();
+
+  // Corpo
+  eyebrow('Corpo');
+  sectionTitle('Carga psicossomática');
+  let bodyLabel = bodyPct<40 ? 'Carga baixa' : (bodyPct<65 ? 'Carga moderada' : 'Carga alta');
+  bar(bodyLabel, bodyPct);
+  paragraph('Sintomas físicos persistentes devem sempre ser avaliados por um profissional de saúde — este dado é complementar, não um diagnóstico.', {size:9.5, color:PDF_MUTED, after:6});
+  divider();
+
+  // Persona
+  eyebrow('Persona');
+  sectionTitle('Arquétipos predominantes hoje');
+  const t1 = topArch[0][0], t2 = topArch[1][0];
+  paragraph('Sua persona atual está apoiada principalmente nos arquétipos do(a) ' + t1 + ' e do(a) ' + t2 + '. As pessoas provavelmente reconhecem em você ' + archTraits[t1] + ', além de ' + archTraits[t2] + '.', {after:5});
+  topArch.forEach(function(a){ chip(a[0] + ' — ' + a[1] + '%', archTraits[a[0]]); });
+  divider();
+
+  // Sombra
+  eyebrow('Sombra');
+  sectionTitle('Arquétipos reprimidos / a desenvolver');
+  const dominantBeliefKey = Object.keys(beliefPct).reduce(function(a,b){ return beliefPct[a]>=beliefPct[b]?a:b; });
+  const b1 = bottomArch[0][0];
+  paragraph('Sua sombra parece envolver o arquétipo reprimido do(a) ' + b1 + ', potencializado por uma crença de ' + beliefInfo[dominantBeliefKey].label.toLowerCase() + ' bastante ativa e por um padrão de ' + attachmentInfo[dominantAttach].label.toLowerCase() + '. Na prática, isso pode aparecer como ' + archInvite[b1] + '.', {after:5});
+  bottomArch.forEach(function(a){ chip(a[0], 'Convite ao desenvolvimento — ' + archInvite[a[0]]); });
+  divider();
+
+  // Bloqueios
+  eyebrow('Bloqueios Prioritários');
+  sectionTitle('O que está mais ativo agora');
+  const activeBlocks = Object.keys(beliefPct).filter(function(k){ return beliefPct[k] >= 55; }).sort(function(a,b){ return beliefPct[b]-beliefPct[a]; });
+  if(activeBlocks.length===0){
+    paragraph('Nenhuma crença limitante em nível crítico foi identificada.', {after:5});
+  } else {
+    activeBlocks.forEach(function(k){
+      chip(beliefPct[k] + '%  Crença de ' + beliefInfo[k].label, beliefInfo[k].desc + '. Recomendação: ' + beliefInfo[k].action + '.');
+    });
+  }
+  divider();
+
+  // Respostas abertas
+  eyebrow('Nas Palavras da Pessoa');
+  sectionTitle('Respostas livres — chaves do inconsciente');
+  openQuestions.forEach(function(q){
+    doc.setFont('helvetica','bold'); doc.setFontSize(8.5); setColor(PDF_YELLOW);
+    checkBreak(6);
+    const qLines = doc.splitTextToSize(q.text, contentW);
+    qLines.forEach(function(l){ checkBreak(4.5); doc.text(l, marginX, y); y+=4.5; });
+    y += 1;
+    paragraph('"' + (openAnswers[q.id] || '(não respondido)') + '"', {size:10, after:5});
+  });
+  divider();
+
+  // Ponto de partida
+  eyebrow('Mentoria Personalizada');
+  sectionTitle('Ponto de partida sugerido');
+  let startingPillar, startingReason;
+  if(activeBlocks.length>0){
+    startingPillar = beliefInfo[activeBlocks[0]].label;
+    startingReason = 'é o eixo de crença com maior intensidade (' + beliefPct[activeBlocks[0]] + '%) e costuma ser o que mais trava resultados práticos no dia a dia.';
+  } else if(dominantAttach !== 'seguro'){
+    startingPillar = 'Regulação Emocional e Apego';
+    startingReason = 'o padrão de apego (' + attachmentInfo[dominantAttach].label + ') é o fator mais ativo hoje.';
+  } else {
+    startingPillar = 'Integração do arquétipo ' + b1;
+    startingReason = 'as crenças e o apego já estão relativamente equilibrados — o próximo passo é desenvolver o arquétipo reprimido do(a) ' + b1 + '.';
+  }
+  highlightBox('Comece por aqui', startingPillar + ' — ' + startingReason);
+
+  // Rodapé
+  paragraph('Instrumento de autoconhecimento e desenvolvimento pessoal — numerologia, signo e psicossomática usados como linguagem simbólica/correlacional, não como fato médico ou científico comprovado. Não substitui diagnóstico psicológico ou médico.', {size:8, color:PDF_MUTED, after:0});
+
+  return doc;
+}
+
+function downloadPDF(){
+  const record = window._lastRecord;
+  if(!record){ alert('Gere seu mapa primeiro, respondendo todo o diagnóstico.'); return; }
+  try{
+    const doc = buildPdfDocument(record);
+    doc.save('mapa-de-sombras.pdf');
+  }catch(err){
+    console.error('Erro ao gerar PDF', err);
+    alert('Não consegui gerar o PDF agora. Tente novamente — se persistir, avise sua mentora.');
+  }
+}
+
+</script>
+</body>
+</html>
