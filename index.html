@@ -261,10 +261,11 @@
 
     <div class="card no-print" id="sendCard">
       <div class="section-eyebrow">Próximo passo</div>
-      <div class="section-title" style="font-size:1.2rem;margin-bottom:10px;">Baixe e envie seu mapa</div>
-      <p class="lead" style="margin-bottom:18px;">Clique em "Baixar Mapa em PDF" e depois envie o arquivo baixado para sua mentora pelo WhatsApp — o botão abaixo já abre a conversa pronta, você só precisa anexar o PDF.</p>
-      <div class="actions-row" style="justify-content:center;"><button class="primary" onclick="downloadPDF()">1. Baixar Mapa em PDF</button></div>
-      <div class="actions-row" style="justify-content:center;"><a class="ghost" style="text-decoration:none;display:inline-block;" id="waLink" href="#" target="_blank">2. Enviar por WhatsApp</a></div>
+      <div class="section-title" style="font-size:1.2rem;margin-bottom:10px;">Seu mapa</div>
+      <p class="lead" style="margin-bottom:10px;">Seu mapa já foi enviado automaticamente para sua mentora. Você também pode baixar sua própria cópia:</p>
+      <div id="emailStatus" style="font-size:0.85rem;margin-bottom:14px;color:var(--muted);">Enviando para sua mentora...</div>
+      <div class="actions-row" style="justify-content:center;"><button class="primary" onclick="downloadPDF()">Baixar minha cópia em PDF</button></div>
+      <div class="actions-row" style="justify-content:center;"><a class="ghost" style="text-decoration:none;display:inline-block;" id="waLink" href="#" target="_blank">Enviar por WhatsApp também (backup)</a></div>
     </div>
     <div class="actions-row no-print" style="justify-content:center;margin-top:6px;">
       <button class="ghost" id="btnRestart" onclick="restart()">Refazer diagnóstico</button>
@@ -379,6 +380,9 @@ const bodyQuestions = [
 const openQuestions = [
   {id:'s1', type:'situational', text:'Alguém te convida para viajar daqui a 3 meses para o lugar dos seus sonhos. Qual seria sua resposta na hora, e o que você sentiria no corpo?'},
   {id:'s2', type:'situational', text:'Pense no carro que você sonha em ter um dia. Agora pense no carro que você realmente acredita que vai conseguir ter. Descreva os dois — o que essa diferença (ou semelhança) revela pra você?'},
+  {id:'s3', type:'situational', text:'Você recebe a proposta de um trabalho dos sonhos, mas com o mesmo salário que ganha hoje. Você aceitaria? O que passa pela sua cabeça na hora de decidir?'},
+  {id:'s4', type:'situational', text:'A pessoa que você ama te pede para tomar uma decisão importante juntos, já amanhã. Qual seria sua primeira reação — animação, medo, dúvida? Por quê?'},
+  {id:'s5', type:'situational', text:'Pense numa decisão importante que você vem adiando há um tempo. O que, na real, te impede de decidir agora?'},
   {id:'o1', type:'open', text:'Como foi a sua infância, em poucas palavras?'},
   {id:'o2', type:'open', text:'Qual você sente que é o seu propósito de vida?'},
   {id:'o3', type:'open', text:'O que te impede de viver esse propósito hoje?'},
@@ -560,6 +564,8 @@ const beliefMax = {};
 beliefQuestions.forEach(q => { beliefMax[q.cat] = (beliefMax[q.cat]||0) + 5; });
 const archMax = {};
 archetypeQuestions.forEach(q => { archMax[q.arch] = (archMax[q.arch]||0) + 5; });
+const attachMax = {};
+attachmentQuestions.forEach(q => { attachMax[q.style] = (attachMax[q.style]||0) + 5; });
 
 /* ======================= RENDER QUIZ ======================= */
 const steps = ['intro','1','2','3','4','5'];
@@ -637,7 +643,19 @@ function buildRecord(){
 
   const attachScores = {seguro:0, ansioso:0, evitativo:0, desorganizado:0};
   attachmentQuestions.forEach(q => attachScores[q.style] += getVal(q.id));
-  const dominantAttach = Object.keys(attachScores).reduce((a,b)=> attachScores[a]>=attachScores[b]?a:b);
+  const attachPct = {};
+  Object.keys(attachScores).forEach(k => attachPct[k] = Math.round((attachScores[k]/attachMax[k])*100));
+  const attachSorted = Object.entries(attachPct).sort((a,b)=> b[1]-a[1]);
+  const dominantAttach = attachSorted[0][0];
+
+  // Apego misto: quando o 2º colocado está a 12 pontos percentuais ou menos do 1º
+  const MIXED_THRESHOLD = 12;
+  const mixedAttach = (attachSorted[0][1] - attachSorted[1][1]) <= MIXED_THRESHOLD ? [attachSorted[0][0], attachSorted[1][0]] : null;
+
+  // Sinal cruzado de desorganizado: ansioso e evitativo altos ao mesmo tempo,
+  // mesmo que "desorganizado" não tenha sido a categoria de resposta direta mais alta
+  // (na teoria do apego, o padrão desorganizado combina medo de proximidade E medo de distância)
+  const disorganizedSignal = attachPct.ansioso >= 60 && attachPct.evitativo >= 60;
 
   const beliefScores = {escassez:0, merecimento:0, pertencimento:0, permissao:0};
   beliefQuestions.forEach(q => beliefScores[q.cat] += getVal(q.id));
@@ -661,7 +679,7 @@ function buildRecord(){
 
   return {
     meta: {fullName, email, whats, birthDate, savedAt: new Date().toISOString()},
-    num, dominantAttach, beliefPct, topArch, bottomArch, bodyPct, openAnswers
+    num, dominantAttach, attachPct, mixedAttach, disorganizedSignal, beliefPct, topArch, bottomArch, bodyPct, openAnswers
   };
 }
 
@@ -710,7 +728,7 @@ function renderNumerologySection(target, num, topArch){
 }
 
 function renderRecord(record){
-  const {meta, num, dominantAttach, beliefPct, topArch, bottomArch, bodyPct, openAnswers} = record;
+  const {meta, num, dominantAttach, attachPct, mixedAttach, disorganizedSignal, beliefPct, topArch, bottomArch, bodyPct, openAnswers} = record;
 
   const firstName = meta.fullName.split(' ')[0];
   document.getElementById('resultName').textContent = `Mapa de ${firstName}`;
@@ -719,7 +737,24 @@ function renderRecord(record){
   renderNumerologySection('num', num, topArch);
 
   const ai = attachmentInfo[dominantAttach];
-  document.getElementById('attachResult').innerHTML = `<span class="attach-badge" style="background:${ai.color};color:#fff;">${ai.label}</span><p class="lead">${ai.text}</p>`;
+  const attachBarsHTML = ['seguro','ansioso','evitativo','desorganizado'].map(k => `
+    <div class="bar-row"><div class="bar-label"><span>${attachmentInfo[k].label}</span><span>${attachPct[k]}%</span></div>
+    <div class="bar-track"><div class="bar-fill" style="width:${attachPct[k]}%"></div></div></div>`).join('');
+  let mixedNote = '';
+  if(mixedAttach){
+    mixedNote = `<div class="camo-note">Seu padrão de apego não é puramente um único estilo — você mostra níveis parecidos de <strong>${attachmentInfo[mixedAttach[0]].label}</strong> (${attachPct[mixedAttach[0]]}%) e <strong>${attachmentInfo[mixedAttach[1]].label}</strong> (${attachPct[mixedAttach[1]]}%). Isso é comum: vale observar como cada um aparece em contextos diferentes da sua vida (ex: um estilo no trabalho, outro em relações íntimas).</div>`;
+  }
+  let disorgNote = '';
+  if(disorganizedSignal && dominantAttach !== 'desorganizado'){
+    disorgNote = `<div class="camo-note">⚠ Sinal adicional: seus níveis de Apego Ansioso (${attachPct.ansioso}%) e Apego Evitativo (${attachPct.evitativo}%) estão ambos elevados ao mesmo tempo — combinação que a teoria do apego associa a um padrão desorganizado (medo tanto da proximidade quanto do distanciamento), mesmo que suas respostas diretas sobre desorganização não tenham sido as mais altas. Vale observar esse padrão de perto na mentoria.</div>`;
+  }
+  document.getElementById('attachResult').innerHTML = `
+    <span class="attach-badge" style="background:${ai.color};color:#fff;">${ai.label}${mixedAttach ? ' (predominante)' : ''}</span>
+    <p class="lead" style="margin-bottom:14px;">${ai.text}</p>
+    ${attachBarsHTML}
+    ${mixedNote}
+    ${disorgNote}
+  `;
 
   document.getElementById('beliefBars').innerHTML = Object.keys(beliefPct).map(k => `
     <div class="bar-row"><div class="bar-label"><span>${beliefInfo[k].label}</span><span>${beliefPct[k]}%</span></div>
@@ -771,9 +806,51 @@ function renderRecord(record){
 
 /* ======================= CONTATO DA MENTORA ======================= */
 const MENTOR_WHATSAPP = '5531999841604';
+
+/* URL do Google Apps Script (Web App) que recebe o PDF e envia por e-mail.
+   Fica vazia até você me passar a URL gerada no passo "Implantar" do Apps Script. */
+const GAS_WEBHOOK_URL = '';
+
 function setupSendLinks(fullName){
   const msg = encodeURIComponent(`Olá! Meu nome é ${fullName}. Acabei de fazer o diagnóstico "Mapa de Sombras" e estou enviando meu PDF em anexo.`);
   document.getElementById('waLink').href = `https://wa.me/${MENTOR_WHATSAPP}?text=${msg}`;
+}
+
+function sendPdfByEmail(record){
+  const statusEl = document.getElementById('emailStatus');
+  if(!GAS_WEBHOOK_URL){
+    statusEl.textContent = 'Envio automático por e-mail ainda não configurado — use o WhatsApp abaixo por enquanto.';
+    statusEl.style.color = 'var(--muted)';
+    return;
+  }
+  try{
+    const doc = buildPdfDocument(record);
+    const base64 = doc.output('datauristring').split(',')[1];
+    const payload = {
+      pdfBase64: base64,
+      fileName: 'mapa-de-sombras-' + record.meta.fullName.replace(/\s+/g,'-').toLowerCase() + '.pdf',
+      personName: record.meta.fullName,
+      personEmail: record.meta.email,
+      personWhats: record.meta.whats
+    };
+    fetch(GAS_WEBHOOK_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    }).then(function(){
+      statusEl.textContent = 'Mapa enviado automaticamente para sua mentora ✓';
+      statusEl.style.color = 'var(--seguro)';
+    }).catch(function(err){
+      console.error('Falha ao enviar por e-mail', err);
+      statusEl.textContent = 'Não conseguimos confirmar o envio automático — use o WhatsApp abaixo por garantia.';
+      statusEl.style.color = 'var(--ansioso)';
+    });
+  }catch(err){
+    console.error('Erro ao preparar envio por e-mail', err);
+    statusEl.textContent = 'Não conseguimos enviar automaticamente — use o WhatsApp abaixo por garantia.';
+    statusEl.style.color = 'var(--ansioso)';
+  }
 }
 
 /* ======================= FINISH QUIZ ======================= */
@@ -789,6 +866,8 @@ function finishQuiz(){
   document.getElementById('quizScreen').style.display='none';
   document.getElementById('resultsScreen').style.display='block';
   window.scrollTo({top:0, behavior:'smooth'});
+
+  sendPdfByEmail(record);
 }
 
 function restart(){
@@ -940,7 +1019,7 @@ function buildPdfDocument(record){
   }
 
   /* ---------- CONTEÚDO ---------- */
-  const { meta, num, dominantAttach, beliefPct, topArch, bottomArch, bodyPct, openAnswers } = record;
+  const { meta, num, dominantAttach, attachPct, mixedAttach, disorganizedSignal, beliefPct, topArch, bottomArch, bodyPct, openAnswers } = record;
   const firstName = meta.fullName.split(' ')[0];
   const dateStr = new Date(meta.savedAt).toLocaleDateString('pt-BR', {day:'2-digit', month:'long', year:'numeric'});
 
@@ -987,8 +1066,16 @@ function buildPdfDocument(record){
   sectionTitle('Como você tende a se vincular');
   const ai = attachmentInfo[dominantAttach];
   const attachRgb = dominantAttach==='seguro' ? [76,138,107] : dominantAttach==='ansioso' ? [181,86,63] : dominantAttach==='evitativo' ? [76,107,138] : [122,76,138];
-  badge(ai.label, attachRgb);
+  badge(ai.label + (mixedAttach ? ' (predominante)' : ''), attachRgb);
   paragraph(ai.text, {after:6});
+  ['seguro','ansioso','evitativo','desorganizado'].forEach(function(k){ bar(attachmentInfo[k].label, attachPct[k]); });
+  y += 2;
+  if(mixedAttach){
+    noteBox('Apego misto identificado: níveis parecidos de ' + attachmentInfo[mixedAttach[0]].label + ' (' + attachPct[mixedAttach[0]] + '%) e ' + attachmentInfo[mixedAttach[1]].label + ' (' + attachPct[mixedAttach[1]] + '%). Vale observar como cada um aparece em contextos diferentes da vida.');
+  }
+  if(disorganizedSignal && dominantAttach !== 'desorganizado'){
+    noteBox('Sinal adicional: Apego Ansioso (' + attachPct.ansioso + '%) e Apego Evitativo (' + attachPct.evitativo + '%) ambos elevados ao mesmo tempo — combinação que a teoria do apego associa a um padrão desorganizado, mesmo que as respostas diretas sobre desorganização não tenham sido as mais altas.');
+  }
   divider();
 
   // Crenças
